@@ -138,28 +138,4 @@ def fetch_live_assembly_bills():
         pass
     return pd.DataFrame(bills)
 
-col_title, col_btn = st.columns([8, 2])
-with col_btn:
-    if st.button("🔄 화면 새로고침 (즉시로딩)"):
-        st.cache_data.clear()
-        st.rerun()
-
-df_csv = load_csv_data()
-df_bills = fetch_live_assembly_bills()
-df_total = pd.concat([df_csv, df_bills], ignore_index=True)
-
-if df_total.empty:
-    st.info("데이터 수집 로봇이 작동 중입니다. 잠시 후 새로고침 해주세요.")
-else:
-    df_total = df_total.drop_duplicates(subset=['기관', '제목', '날짜'], keep='first')
-    df_total['sort_date'] = pd.to_datetime(df_total['날짜'].str.extract(r'(\d{4}[-.\/]\d{2}[-.\/]\d{2})')[0], errors='coerce')
-    df_total = df_total.sort_values(by='sort_date', ascending=False, na_position='last').drop(columns=['sort_date'])
-    df_total.fillna("", inplace=True)
-
-    search_kw = st.text_input("🔍 실시간 통합 검색 (제목, 담당부서, 대표발의자)", "")
-    if search_kw:
-        df_total = df_total[df_total['제목'].str.contains(search_kw, case=False, na=False) | df_total['담당부서'].str.contains(search_kw, case=False, na=False)]
-
-    tabs = st.tabs([
-        "전체 보기", "📜 국토교통위원회", "📜 기후에너지환경노동위원회", "📜 정무위원회",
-        "⚖️ 입법예고", "⚖️ 행정예고", "국토교통부", "기후에너지환경부", "행정안전부", "국방부", "공정거래위원회", "산림청", "서울
+col_title, col_btn = st.columns([8, 2
