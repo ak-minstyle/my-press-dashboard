@@ -158,9 +158,7 @@ div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] {
     opacity: 1 !important;
 }
 
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"],
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] *,
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] p,
+div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] [data-testid="stMarkdownContainer"] p,
 div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] span,
 div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="false"] div {
     color: #000000 !important;
@@ -184,9 +182,7 @@ div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] {
     opacity: 1 !important;
 }
 
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"],
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] *,
-div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] p,
+div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] [data-testid="stMarkdownContainer"] p,
 div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] span,
 div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] div {
     color: #ffffff !important;
@@ -382,7 +378,7 @@ def load_csv_data():
     if not os.path.exists("data.csv"):
         return pd.DataFrame()
     df = pd.read_csv("data.csv")
-    df.fillna("", inplace=True)
+    df = df.fillna("")
     return df
 
 
@@ -399,13 +395,15 @@ def fetch_live_assembly_bills():
             "AGE": "22",
         }
         resp = requests.get(url, params=params, timeout=10, verify=False)
+        resp.raise_for_status()
         data = resp.json()
-        if "nzmimeepazxkubdpn" in data:
-            for r in data["nzmimeepazxkubdpn"][1]["row"]:
-                bill_id = r.get("BILL_ID", "")
-                comm = r.get("COMMITTEE", "") or ""
-                title = r.get("BILL_NAME", "")
-                if not bill_id:
+        if "nzmimeepazxkubdpn" in data and len(data["nzmimeepazxkubdpn"]) > 1:
+            rows = data["nzmimeepazxkubdpn"][1].get("row", [])
+            for r in rows:
+                bill_id = str(r.get("BILL_ID", "") or "").strip()
+                comm = str(r.get("COMMITTEE", "") or "").strip()
+                title = str(r.get("BILL_NAME", "") or "").strip()
+                if not bill_id or not title:
                     continue
                 link = f"https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId={bill_id}"
 
@@ -465,7 +463,7 @@ def fetch_live_assembly_bills():
 
                 base = {
                     "담당부서": f"발의: {r.get('PROPOSER', '국회의원')}",
-                    "날짜": r.get("PROPOSE_DT", ""),
+                    "날짜": str(r.get("PROPOSE_DT", "") or ""),
                     "제목": title,
                     "링크": link,
                 }
@@ -484,7 +482,7 @@ col_search, col_btn = st.columns([8.2, 1.8])
 with col_btn:
     st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
     if st.button("🔄 화면 새로고침 (즉시로딩)"):
-        st.cache_data.clear()
+        load_csv_data.clear()
         st.rerun()
 
 df_csv = load_csv_data()
@@ -494,16 +492,20 @@ df_total = pd.concat([df_csv, df_bills], ignore_index=True)
 if df_total.empty:
     st.info("데이터 수집 로봇이 작동 중입니다. 잠시 후 새로고침 해주세요.")
 else:
+    for col in ["기관", "담당부서", "날짜", "제목", "링크"]:
+        if col not in df_total.columns:
+            df_total[col] = ""
+    df_total = df_total.fillna("")
     df_total = df_total.drop_duplicates(subset=["기관", "제목", "날짜"], keep="first")
     df_total["sort_date"] = pd.to_datetime(
-        df_total["날짜"].str.extract(r"(\d{4}[-.\/]\d{2}[-.\/]\d{2})")[0],
+        df_total["날짜"].astype(str).str.extract(r"(\d{4}[-./]\d{2}[-./]\d{2})")[0],
         errors="coerce",
     )
     df_total = (
         df_total.sort_values(by="sort_date", ascending=False, na_position="last")
         .drop(columns=["sort_date"])
+        .reset_index(drop=True)
     )
-    df_total.fillna("", inplace=True)
 
     with col_search:
         search_kw = st.text_input(
@@ -514,12 +516,12 @@ else:
 
     if search_kw:
         df_total = df_total[
-            df_total["제목"].str.contains(search_kw, case=False, na=False)
-            | df_total["담당부서"].str.contains(search_kw, case=False, na=False)
+            df_total["제목"].astype(str).str.contains(search_kw, case=False, na=False, regex=False)
+            | df_total["담당부서"].astype(str).str.contains(search_kw, case=False, na=False, regex=False)
         ]
 
     valid_dates = pd.to_datetime(
-        df_total["날짜"].str.extract(r"(\d{4}[-.\/]\d{2}[-.\/]\d{2})")[0],
+        df_total["날짜"].astype(str).str.extract(r"(\d{4}[-./]\d{2}[-./]\d{2})")[0],
         errors="coerce",
     ).dropna()
     latest_date_label = valid_dates.max().strftime("%Y-%m-%d") if not valid_dates.empty else "-"
@@ -528,73 +530,3 @@ else:
     kpi_html = f"""
     <div class="kpi-grid">
         <div class="kpi-box">
-            <div class="kpi-label">현재 검색 기준 전체 건수</div>
-            <div class="kpi-value">{len(df_total):,}건</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-label">최신 게시·발의일</div>
-            <div class="kpi-value">{latest_date_label}</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-label">포함 기관·상임위 수</div>
-            <div class="kpi-value">{org_count:,}곳</div>
-        </div>
-    </div>
-    """
-    st.markdown(kpi_html, unsafe_allow_html=True)
-
-    tab_names = [
-        "전체 보기",
-        "📜 국토교통위원회",
-        "📜 기후에너지환경노동위원회",
-        "📜 정무위원회",
-        "⚖️ 입법예고",
-        "⚖️ 행정예고",
-        "국토교통부",
-        "기후에너지환경부",
-        "행정안전부",
-        "국방부",
-        "공정거래위원회",
-        "산림청",
-        "서울특별시",
-    ]
-    tabs = st.tabs(tab_names)
-
-    def pill_class(org_text: str) -> str:
-        if "📜" in org_text:
-            return "org-pill bill"
-        if "⚖️" in org_text:
-            return "org-pill leg"
-        return "org-pill"
-
-    def render_custom_table(filtered_df, tab_name="전체 보기"):
-        if filtered_df.empty:
-            st.info("해당 조건의 데이터가 없습니다.")
-            return
-
-        bar_html = f"""
-        <div class="result-bar">
-            <div class="result-count">총 <strong>{len(filtered_df):,}</strong>건 표시 중</div>
-            <div>원문 제목 클릭 시 새 창으로 열림</div>
-        </div>
-        """
-        st.markdown(bar_html, unsafe_allow_html=True)
-
-        if "📜" in tab_name:
-            col1, col2, col3, col4 = "상임위 구분", "대표발의자", "날짜", "법안명"
-        elif "⚖️" in tab_name:
-            col1, col2, col3, col4 = "구분", "소관부처", "접수기간", "예고명"
-        elif tab_name == "전체 보기":
-            col1, col2, col3, col4 = "기관 / 구분", "담당부서 / 발의자", "날짜(접수기간)", "보도자료 제목 / 법안·입법예고명"
-        else:
-            col1, col2, col3, col4 = "기관명", "담당부서", "날짜", "보도자료 제목"
-
-        c1_e = py_html.escape(col1)
-        c2_e = py_html.escape(col2)
-        c3_e = py_html.escape(col3)
-        c4_e = py_html.escape(col4)
-
-        rows_html = []
-        for _, r in filtered_df.iterrows():
-            org_raw = str(r["기관"])
-            dept_raw = str(r["담당
