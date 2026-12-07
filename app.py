@@ -13,11 +13,14 @@ st.markdown("""
         [data-testid="stStatusWidget"] { visibility: hidden !important; display: none !important; }
         html, body, [data-testid="stAppViewContainer"], .stApp, .main, .block-container { background-color: #ffffff !important; color: #0f172a !important; }
         h1, h2, h3, h4, h5, h6, p, span, label, div { color: #0f172a !important; }
+
+        /* 탭 영역 - 글씨 진하고 선명하게 */
         div[data-baseweb="tab-list"] { background-color: #ffffff !important; border-bottom: 2px solid #cbd5e1 !important; flex-wrap: nowrap; overflow-x: auto; }
         div[data-baseweb="tab-list"] button[data-baseweb="tab"] { background-color: #f1f5f9 !important; border: 1px solid #94a3b8 !important; border-bottom: none !important; border-radius: 6px 6px 0 0 !important; padding: 10px 20px !important; margin-right: 4px !important; white-space: nowrap; opacity: 1 !important; }
         div[data-baseweb="tab-list"] button[data-baseweb="tab"] * { color: #000000 !important; font-weight: 800 !important; font-size: 15px !important; opacity: 1 !important; }
         div[data-baseweb="tab-list"] button[aria-selected="true"] { background-color: #2563eb !important; border-color: #2563eb !important; opacity: 1 !important; }
         div[data-baseweb="tab-list"] button[aria-selected="true"] * { color: #ffffff !important; font-weight: 800 !important; opacity: 1 !important; }
+
         div[data-baseweb="input"] { background-color: #f8fafc !important; border: 1px solid #cbd5e1 !important; border-radius: 6px !important; }
         .stButton > button { background-color: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; font-weight: bold !important; }
         .stButton > button:hover { background-color: #2563eb !important; color: #ffffff !important; }
@@ -48,10 +51,12 @@ st.markdown("""
         .custom-table td { padding: 12px; border-bottom: 1px solid #e2e8f0; color: #0f172a !important; font-weight: 600 !important; }
         .nowrap-col { white-space: nowrap !important; }
         .custom-table tr:hover { background-color: #f8fafc !important; }
+
+        /* 표 제목(링크) 진하고 선명하게 */
         .dash-link { color: #000000 !important; font-weight: 700 !important; text-decoration: none !important; word-break: keep-all; opacity: 1 !important; }
         .dash-link:hover { text-decoration: underline !important; color: #1d4ed8 !important; }
 
-        /* 📱 스마트폰 모바일 카드 UI */
+        /* 스마트폰 모바일 카드 UI */
         @media screen and (max-width: 768px) {
             .header-title { font-size: 1.3rem; }
             .header-subtitle { font-size: 1.1rem; }
@@ -123,19 +128,4 @@ def fetch_live_assembly_bills():
         if "nzmimeepazxkubdpn" in data:
             for r in data["nzmimeepazxkubdpn"][1]["row"]:
                 bill_id, comm, title = r.get("BILL_ID", ""), r.get("COMMITTEE", "") or "", r.get("BILL_NAME", "")
-                if not bill_id: continue
-                link = f"https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId={bill_id}"
-
-                is_kokto = "국토" in comm or (not comm and any(kw in title for kw in ["국토", "건축", "주택", "도로", "철도", "토지", "부동산", "교통", "물류"]))
-                is_hwan = any(kw in comm for kw in ["환경", "노동", "기후"]) or (not comm and any(kw in title for kw in ["기후", "환경", "폐기물", "대기", "노동", "고용", "근로", "에너지", "전력", "신재생", "탄소", "생태", "수질"]))
-                is_jungmu = "정무" in comm or (not comm and any(kw in title for kw in ["금융", "공정거래", "보훈", "자본시장", "가상자산", "가맹", "하도급"]))
-
-                base = {"담당부서": f"발의: {r.get('PROPOSER', '국회의원')}", "날짜": r.get("PROPOSE_DT", ""), "제목": title, "링크": link}
-                if is_kokto: bills.append({"기관": "📜 국토교통위원회", **base})
-                elif is_hwan: bills.append({"기관": "📜 기후에너지환경노동위원회", **base})
-                elif is_jungmu: bills.append({"기관": "📜 정무위원회", **base})
-    except Exception:
-        pass
-    return pd.DataFrame(bills)
-
-col_title, col_btn = st.columns([8, 2
+                if
